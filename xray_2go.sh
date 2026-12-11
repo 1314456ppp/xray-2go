@@ -167,16 +167,10 @@ install_xray() {
 
    # 生成随机UUID和密码
     password=$(< /dev/urandom tr -dc 'A-Za-z0-9' | head -c 24)
-    GRPC_PORT=$(($PORT + 1))
-    XHTTP_PORT=$(($PORT + 2))
 
     # 关闭防火墙
     iptables -F > /dev/null 2>&1 && iptables -P INPUT ACCEPT > /dev/null 2>&1 && iptables -P FORWARD ACCEPT > /dev/null 2>&1 && iptables -P OUTPUT ACCEPT > /dev/null 2>&1
     command -v ip6tables &> /dev/null && ip6tables -F > /dev/null 2>&1 && ip6tables -P INPUT ACCEPT > /dev/null 2>&1 && ip6tables -P FORWARD ACCEPT > /dev/null 2>&1 && ip6tables -P OUTPUT ACCEPT > /dev/null 2>&1
-
-    output=$(/etc/xray/xray x25519)
-    private_key=$(echo "${output}" | grep 'PrivateKey:' | awk '{print $2}')
-    public_key=$(echo "${output}" | grep 'Password (PublicKey):' | awk '{print $3}')
 
    # 生成配置文件
 cat > "${config_dir}" << EOF
@@ -212,16 +206,6 @@ cat > "${config_dir}" << EOF
       "settings": { "clients": [{ "id": "$UUID", "alterId": 0 }] },
       "streamSettings": { "network": "ws", "wsSettings": { "path": "/vmess-argo" } },
       "sniffing": { "enabled": true, "destOverride": ["http", "tls", "quic"], "metadataOnly": false }
-    },
-    {
-      "listen":"::","port": $XHTTP_PORT, "protocol": "vless","settings": {"clients": [{"id": "$UUID"}],"decryption": "none"},
-      "streamSettings": {"network": "xhttp","security": "reality","realitySettings": {"target": "www.nazhumi.com:443","xver": 0,"serverNames": 
-      ["www.nazhumi.com"],"privateKey": "$private_key","shortIds": [""]}},"sniffing": {"enabled": true,"destOverride": ["http","tls","quic"]}
-    },
-    {
-      "listen":"::","port":$GRPC_PORT,"protocol":"vless","settings":{"clients":[{"id":"$UUID"}],"decryption":"none"},
-      "streamSettings":{"network":"grpc","security":"reality","realitySettings":{"dest":"www.iij.ad.jp:443","serverNames":["www.iij.ad.jp"],
-      "privateKey":"$private_key","shortIds":[""]},"grpcSettings":{"serviceName":"grpc"}},"sniffing":{"enabled":true,"destOverride":["http","tls","quic"]}
     }
   ],
   "dns": { "servers": ["https+local://8.8.8.8/dns-query"] },
@@ -345,10 +329,6 @@ get_info() {
   green "\nArgoDomain：${purple}$argodomain${re}\n"
 
   cat > ${work_dir}/url.txt <<EOF
-vless://${UUID}@${IP}:${GRPC_PORT}??encryption=none&security=reality&sni=www.iij.ad.jp&fp=chrome&pbk=${public_key}&allowInsecure=1&type=grpc&authority=www.iij.ad.jp&serviceName=grpc&mode=gun#${isp}
-
-vless://${UUID}@${IP}:${XHTTP_PORT}?encryption=none&security=reality&sni=www.nazhumi.com&fp=chrome&pbk=${public_key}&allowInsecure=1&type=xhttp&mode=auto#${isp}
-
 vless://${UUID}@${CFIP}:${CFPORT}?encryption=none&security=tls&sni=${argodomain}&fp=chrome&type=ws&host=${argodomain}&path=%2Fvless-argo%3Fed%3D2560#${isp}
 
 vmess://$(echo "{ \"v\": \"2\", \"ps\": \"${isp}\", \"add\": \"${CFIP}\", \"port\": \"${CFPORT}\", \"id\": \"${UUID}\", \"aid\": \"0\", \"scy\": \"none\", \"net\": \"ws\", \"type\": \"none\", \"host\": \"${argodomain}\", \"path\": \"/vmess-argo?ed=2560\", \"tls\": \"tls\", \"sni\": \"${argodomain}\", \"alpn\": \"\", \"fp\": \"chrome\"}" | base64 -w0)
@@ -357,7 +337,7 @@ EOF
 echo ""
 while IFS= read -r line; do echo -e "${purple}$line"; done < ${work_dir}/url.txt
 base64 -w0 ${work_dir}/url.txt > ${work_dir}/sub.txt
-yellow "\n温馨提醒：如果是NAT机,reality端口和订阅端口需使用可用端口范围内的端口,否则reality协议不通,无法订阅\n"
+yellow "\n温馨提醒：如果是NAT机,订阅端口需使用可用端口范围内的端口,否则无法订阅\n"
 green "节点订阅链接：http://$IP:$PORT/$password\n\n订阅链接适用于V2rayN,Nekbox,karing,Sterisand,Loon,小火箭,圈X等\n"
 green "订阅二维码"
 $work_dir/qrencode "http://$IP:$PORT/$password"
@@ -702,12 +682,6 @@ clear
 echo ""
 green "1. 修改UUID"
 skyblue "------------"
-green "2. 修改grpc-reality端口"
-skyblue "------------"
-green "3. 修改xhttp-reality端口"
-skyblue "------------"
-green "4. 修改reality节点伪装域名"
-skyblue "------------"
 purple "${purple}0. 返回主菜单"
 skyblue "------------"
 reading "请输入选择: " choice
@@ -734,66 +708,6 @@ case "${choice}" in
         while IFS= read -r line; do yellow "$line"; done < $client_dir
         green "\nUUID已修改为：${purple}${new_uuid}${re} ${green}请更新订阅或手动更改所有节点的UUID${re}\n"
         ;;
-    2)
-        reading "\n请输入grpc-reality端口 (回车跳过将使用随机端口): " new_port
-        [ -z "$new_port" ] && new_port=$(shuf -i 2000-65000 -n 1)
-        until [[ -z $(lsof -iTCP:$new_port -sTCP:LISTEN 2>/dev/null) ]]; do
-            if [[ -n $(lsof -iTCP:$new_port -sTCP:LISTEN 2>/dev/null) ]]; then
-                echo -e "${red}${new_port}端口已经被其他程序占用，请更换端口重试${re}"
-                reading "请输入新的订阅端口(1-65535):" new_port
-                [[ -z $new_port ]] && new_port=$(shuf -i 2000-65000 -n 1)
-            fi
-        done
-        sed -i "41s/\"port\":\s*[0-9]\+/\"port\": $new_port/" /etc/xray/config.json
-        restart_xray
-        sed -i '1s/\(vless:\/\/[^@]*@[^:]*:\)[0-9]\{1,\}/\1'"$new_port"'/' $client_dir
-        base64 -w0 $client_dir > /etc/xray/sub.txt
-        while IFS= read -r line; do yellow "$line"; done < ${work_dir}/url.txt
-        green "\nGRPC-reality端口已修改成：${purple}$new_port${re} ${green}请更新订阅或手动更改grpc-reality节点端口${re}\n"
-        ;;
-    3)
-        reading "\n请输入xhttp-reality端口 (回车跳过将使用随机端口): " new_port
-        [ -z "$new_port" ] && new_port=$(shuf -i 2000-65000 -n 1)
-        until [[ -z $(lsof -iTCP:$new_port -sTCP:LISTEN 2>/dev/null) ]]; do
-            if [[ -n $(lsof -iTCP:$new_port -sTCP:LISTEN 2>/dev/null) ]]; then
-                echo -e "${red}${new_port}端口已经被其他程序占用，请更换端口重试${re}"
-                reading "请输入新的订阅端口(1-65535):" new_port
-                [[ -z $new_port ]] && new_port=$(shuf -i 2000-65000 -n 1)
-            fi
-        done
-        sed -i "35s/\"port\":\s*[0-9]\+/\"port\": $new_port/" /etc/xray/config.json
-        restart_xray
-        sed -i '3s/\(vless:\/\/[^@]*@[^:]*:\)[0-9]\{1,\}/\1'"$new_port"'/' $client_dir
-        base64 -w0 $client_dir > /etc/xray/sub.txt
-        while IFS= read -r line; do yellow "$line"; done < ${work_dir}/url.txt
-        green "\nxhttp-reality端口已修改成：${purple}$new_port${re} ${green}请更新订阅或手动更改xhttp-reality节点端口${re}\n"
-        ;;
-    4)  
-        clear
-        green "\n1. bgk.jp\n\n2. www.joom.com\n\n3. www.stengg.com\n\n4. www.nazhumi.com\n"  
-        reading "\n请输入新的Reality伪装域名(可自定义输入,回车留空将使用默认1): " new_sni
-            if [ -z "$new_sni" ]; then    
-                new_sni="bgk.jp"
-            elif [[ "$new_sni" == "1" ]]; then
-                new_sni="bgk.jp"
-            elif [[ "$new_sni" == "2" ]]; then
-                new_sni="www.joom.com"
-            elif [[ "$new_sni" == "3" ]]; then
-                new_sni="www.stengg.com"
-            elif [[ "$new_sni" == "4" ]]; then
-                new_sni="www.nazhumi.com"
-            else
-                new_sni="$new_sni"
-            fi
-            jq --arg new_sni "$new_sni" '.inbounds[5].streamSettings.realitySettings.dest = ($new_sni + ":443") | .inbounds[5].streamSettings.realitySettings.serverNames = [$new_sni]' /etc/xray/config.json > /etc/xray/config.json.tmp && mv /etc/xray/config.json.tmp /etc/xray/config.json
-            restart_xray 
-            sed -i "1s/\(vless:\/\/[^\?]*\?\([^\&]*\&\)*sni=\)[^&]*/\1$new_sni/" $client_dir
-            sed -i "1s/\(vless:\/\/[^\?]*\?\([^\&]*\&\)*authority=\)[^&]*/\1$new_sni/" $client_dir
-            base64 -w0 $client_dir > /etc/xray/sub.txt
-            while IFS= read -r line; do yellow "$line"; done < ${work_dir}/url.txt
-            echo ""
-            green "\nReality sni已修改为：${purple}${new_sni}${re} ${green}请更新订阅或手动更改reality节点的sni域名${re}\n"
-        ;; 
     0)  menu ;;
     *)  read "无效的选项！" ;; 
 esac
@@ -1010,7 +924,7 @@ ArgoDomain=$get_argodomain
 
 # 更新Argo域名到订阅
 change_argo_domain() {
-    sed -i "5s/sni=[^&]*/sni=$ArgoDomain/; 5s/host=[^&]*/host=$ArgoDomain/" /etc/xray/url.txt
+    sed -i "1s/sni=[^&]*/sni=$ArgoDomain/; 1s/host=[^&]*/host=$ArgoDomain/" /etc/xray/url.txt
     content=$(cat "$client_dir")
     vmess_urls=$(grep -o 'vmess://[^ ]*' "$client_dir")
     vmess_prefix="vmess://"
