@@ -184,16 +184,11 @@ cat > "${config_dir}" << EOF
         "clients": [{ "id": "$UUID", "flow": "xtls-rprx-vision" }],
         "decryption": "none",
         "fallbacks": [
-          { "dest": 3001 }, { "path": "/vless-argo", "dest": 3002 },
+          { "path": "/vless-argo", "dest": 3002 },
           { "path": "/vmess-argo", "dest": 3003 }
         ]
       },
       "streamSettings": { "network": "tcp" }
-    },
-    {
-      "port": 3001, "listen": "127.0.0.1", "protocol": "vless",
-      "settings": { "clients": [{ "id": "$UUID" }], "decryption": "none" },
-      "streamSettings": { "network": "tcp", "security": "none" }
     },
     {
       "port": 3002, "listen": "127.0.0.1", "protocol": "vless",
