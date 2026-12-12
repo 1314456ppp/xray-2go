@@ -13,5 +13,5 @@ vless-ws-tls(argo) | vmess-ws-tls(argo)
 >Amazom-linux
 
 ```
-bash <(curl -Ls https://github.com/eooce/xray-2go/raw/main/xray_2go.sh)
+bash <(curl -Ls https://github.com/1314456ppp/xray-2go/raw/main/xray_2go.sh)
 ```
