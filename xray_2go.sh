@@ -650,15 +650,15 @@ uninstall_xray() {
 
 # 创建快捷指令
 create_shortcut() {
-  cat > "$work_dir/2go.sh" << EOF
+  cat > "$work_dir/go.sh" << EOF
 #!/usr/bin/env bash
 
-bash <(curl -Ls https://github.com/eooce/xray-2go/raw/main/xray_2go.sh) \$1
+bash <(curl -Ls https://github.com/1314456ppp/xray-2go/raw/main/xray_2go.sh) \$1
 EOF
-  chmod +x "$work_dir/2go.sh"
-  ln -sf "$work_dir/2go.sh" /usr/bin/2go
-  if [ -s /usr/bin/2go ]; then
-    green "\n快捷指令 2go 创建成功\n"
+  chmod +x "$work_dir/go.sh"
+  ln -sf "$work_dir/go.sh" /usr/bin/go
+  if [ -s /usr/bin/go ]; then
+    green "\n快捷指令 go 创建成功，输入 go 即可打开菜单\n"
   else
     red "\n快捷指令创建失败\n"
   fi
